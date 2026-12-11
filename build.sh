@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 APP_NAME="Sonoff HomeKit Flasher"
-VERSION="1.0.0"
+VERSION="1.0.1"
 EXE="SonoffHomeKitFlasher"
 
 echo "→ Сборка…"

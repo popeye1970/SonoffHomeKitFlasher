@@ -26,9 +26,9 @@ enum AppInfo {
     /// Ссылки для пожертвований. Пустая строка — кнопка не показывается.
     static let donations: [Donation] = [
         Donation(name: "GitHub Sponsors", url: "", icon: "heart.fill"),
-        Donation(name: "Ko-fi", url: "", icon: "cup.and.saucer.fill"),
+        Donation(name: "Ko-fi", url: "https://ko-fi.com/xepcon", icon: "cup.and.saucer.fill"),
         Donation(name: "Buy Me a Coffee", url: "", icon: "mug.fill"),
-        Donation(name: "PayPal", url: "", icon: "creditcard.fill")
+        Donation(name: "PayPal", url: "https://paypal.me/VictorHeller", icon: "creditcard.fill")
     ]
 
     static var activeDonations: [Donation] { donations.filter { !$0.url.isEmpty } }

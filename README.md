@@ -59,7 +59,7 @@ Have a board that is not covered or has a confusing pinout? [Share photos](../..
 ## Support
 
 The app is free. If it saved you time, you can support its development:
-GitHub Sponsors · Ko-fi · Buy Me a Coffee · PayPal *(links: see the Sponsor button on this page)*
+[Ko-fi](https://ko-fi.com/xepcon) · [PayPal](https://paypal.me/VictorHeller)
 
 HAA is developed for free by José A. Jiménez Campos — please consider [supporting him](https://github.com/RavenSystem/esp-homekit-devices) too.
 
@@ -85,4 +85,4 @@ SONOFF is a trademark of ITEAD Intelligent Systems. HomeKit and Apple Home are t
 
 **Установка:** скачайте архив из [Releases](../../releases), перенесите приложение в «Программы». Приложение не подписано, поэтому первый раз откройте его через **правый клик → Открыть → Открыть**.
 
-**Поддержать:** программа бесплатная. Если она сэкономила вам время, можно поддержать разработку (кнопка Sponsor на этой странице). Автора HAA тоже стоит поддержать.
+**Поддержать:** программа бесплатная. Если она сэкономила вам время, можно поддержать разработку: [Ko-fi](https://ko-fi.com/xepcon) · [PayPal](https://paypal.me/VictorHeller). Автора HAA тоже стоит поддержать.
