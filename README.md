@@ -9,6 +9,8 @@ step by step, with wiring pictures, a built-in flasher and no command line.
 
 <p align="center"><a href="#русский">Русская версия ниже</a></p>
 
+<p align="center"><img src="docs/model.png" width="49%"> <img src="docs/wiring.png" width="49%"></p>
+
 ---
 
 ## Features
