@@ -13,6 +13,21 @@ step by step, with wiring pictures, a built-in flasher and no command line.
 
 ---
 
+## Why this app
+
+Most guides for putting a Sonoff into HomeKit — including the popular [Gruppio/Sonoff-Homekit](https://github.com/Gruppio/Sonoff-Homekit) — expect you to install Python and esptool, edit a shell script with your adapter's port, and run commands in Terminal. This app replaces all of that with one window.
+
+| | Usual way (esptool + firmware from GitHub) | Sonoff HomeKit Flasher |
+|---|---|---|
+| Tools to install | Python, esptool, sometimes Docker | Nothing — one app |
+| Command line | Yes: edit `flash.sh`, find the port, run scripts | No |
+| Firmware version | Whatever binary is in the repo | Latest HAA or Tasmota release, downloaded automatically; HAA then updates itself over Wi-Fi |
+| Devices | Usually Basic, S26, Slampher (ESP8266) | Basic R1–R4, Mini, S20/S26, TH, POW, SV, 4CH, Mini R4; ESP8266, ESP8285, ESP32, ESP32-C3 |
+| Wiring | Generic text or one picture | Photos per board revision (e.g. Basic R2 V1.0 with reversed TX/RX), diagram, 3.3 V warnings |
+| Before writing | Hope it's wired right | Board check: chip, MAC, button and LED test |
+| After writing | — | Checksum verification, device log, QR code for the Home app |
+| Several identical devices | Repeat everything | Save a ready image and clone it in ~30 s |
+
 ## Features
 
 - **Step-by-step wizard**: model → firmware → wiring → board check → flash → add to Apple Home.
@@ -78,6 +93,8 @@ SONOFF is a trademark of ITEAD Intelligent Systems. HomeKit and Apple Home are t
 ## Русский
 
 **Sonoff HomeKit Flasher** — бесплатное приложение для macOS, которое прошивает выключатели Sonoff в **HAA** («Дом» Apple) или **Tasmota**: по шагам, с картинками распайки, встроенным прошивальщиком и без командной строки.
+
+**Чем отличается:** большинство инструкций (включая популярный [Gruppio/Sonoff-Homekit](https://github.com/Gruppio/Sonoff-Homekit)) требуют поставить Python и esptool, вписать порт адаптера в скрипт и запускать команды в Терминале, а прошивка там — та версия, что лежит в репозитории. Здесь ничего ставить не нужно: всё в одном окне, последняя версия HAA или Tasmota скачивается сама (дальше HAA обновляется по Wi-Fi), поддерживается больше моделей и чипов (включая ESP32 и ESP32-C3), есть фото распайки для конкретных ревизий плат, проверка платы до записи и проверка контрольной суммы после.
 
 **Возможности:** мастер по шагам; встроенный прошивальщик без Python и esptool; автоматическая загрузка последней прошивки под чип; проверка платы перед записью; журнал устройства по проводу; готовые образы для быстрой прошивки одинаковых устройств (личность HomeKit удаляется автоматически); QR-код для «Дома»; фото распайки и справка на каждом шаге; интерфейс на 11 языках.
 
