@@ -405,6 +405,11 @@ struct DeviceLogCard: View {
     var body: some View {
         Card {
             Label(tr("Журнал устройства"), systemImage: "text.alignleft").font(.headline)
+            if m.monitorActive && m.bootloaderStuck {
+                Label(tr("Плата всё ещё в режиме прошивки. Выньте адаптер из USB и вставьте обратно, не нажимая кнопку, — Sonoff запустится с новой прошивкой."), systemImage: "arrow.triangle.2.circlepath")
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Text(tr("Не отключая провода, выньте адаптер из USB и вставьте обратно, не нажимая кнопку. Sonoff запустится в обычном режиме, а здесь будет видно всё, что он пишет."))
                 .fixedSize(horizontal: false, vertical: true)
             Text(tr("Питания от адаптера может не хватать для Wi-Fi: если в журнале видны постоянные перезагрузки, дело, скорее всего, в этом."))

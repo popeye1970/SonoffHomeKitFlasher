@@ -63,8 +63,6 @@ final class ESPLoader {
     private enum Op {
         static let flashBegin: UInt8 = 0x02
         static let flashData: UInt8 = 0x03
-        static let flashEnd: UInt8 = 0x04
-        static let runUserCode: UInt8 = 0xD3
         static let memBegin: UInt8 = 0x05
         static let memEnd: UInt8 = 0x06
         static let memData: UInt8 = 0x07
@@ -469,22 +467,6 @@ final class ESPLoader {
         port.setRTS(true)
         usleep(100_000)
         port.setRTS(false)
-    }
-
-    /// Запускает записанную прошивку без линий DTR/RTS — для адаптеров, подключённых
-    /// только 4 проводами (как esptool --after soft_reset). Работает на ESP8266/ESP8285;
-    /// на ESP32 нужен сброс по питанию или RTS.
-    func runUserCode() {
-        guard chip == .esp8266 else { return }
-        if isStub {
-            // стаб сразу прыгает в прошивку и ничего не отвечает
-            try? sendCommand(Op.runUserCode, [], checksum: 0)
-        } else {
-            // ROM: FLASH_BEGIN(0) + FLASH_END(«не оставаться в загрузчике»)
-            _ = try? check(Op.flashBegin, le32(0) + le32(0) + le32(0x400) + le32(0))
-            try? sendCommand(Op.flashEnd, le32(1), checksum: 0)
-        }
-        usleep(100_000)
     }
 
     func close() {

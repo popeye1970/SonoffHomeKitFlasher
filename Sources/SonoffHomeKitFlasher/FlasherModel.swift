@@ -551,13 +551,10 @@ final class FlasherModel: ObservableObject {
         verifyResult = ok
         if ok == false { throw ESPError.md5Mismatch }
         appendLog(ok == true ? tr("Проверка пройдена") : tr("Запись завершена (проверка недоступна)"))
-        // Запуск новой прошивки: RTS (если линия подключена) и программная команда
-        // «запустить прошивку» для адаптеров на 4 проводах.
-        try? await onSerial { l in
-            l.hardReset()
-            l.runUserCode()
-        }
-        appendLog(tr("Плата перезапущена с новой прошивкой"))
+        // Перезапуск по RTS (сработает, если линия сброса подключена). ESP8266 запоминает
+        // режим загрузки с момента включения питания, поэтому программно запустить прошивку
+        // на адаптере из 4 проводов нельзя: нужно переподключить питание (см. bootloaderStuck).
+        try? await onSerial { l in l.hardReset() }
         status = tr("Готово")
     }
 
@@ -575,6 +572,12 @@ final class FlasherModel: ObservableObject {
         monitor = mon
         monitorActive = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { mon.start() }
+    }
+
+    /// Плата всё ещё в режиме прошивки: ROM пишет «boot mode:(1,…)» — нужно переподключить питание.
+    var bootloaderStuck: Bool {
+        guard let last = deviceLog.last(where: { $0.contains("boot mode:(") }) else { return false }
+        return last.contains("boot mode:(1,")
     }
 
     func stopMonitor() {
