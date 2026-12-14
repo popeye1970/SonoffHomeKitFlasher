@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 APP_NAME="Sonoff HomeKit Flasher"
-VERSION="1.0.1"
+VERSION="1.1.0"
 EXE="SonoffHomeKitFlasher"
 
 echo "→ Сборка…"
@@ -39,6 +39,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
     <key>NSHighResolutionCapable</key><true/>
+    <key>NSLocalNetworkUsageDescription</key><string>Sends your Wi-Fi settings to the freshly flashed Sonoff over its setup network.</string>
 </dict>
 </plist>
 PLIST

@@ -25,6 +25,7 @@ Most guides for putting a Sonoff into HomeKit — including the popular [Gruppio
 | Devices | Usually Basic, S26, Slampher (ESP8266) | Basic R1–R4, Mini, S20/S26, TH, POW, SV, 4CH, Mini R4; ESP8266, ESP8285, ESP32, ESP32-C3 |
 | Wiring | Generic text or one picture | Photos per board revision (e.g. Basic R2 V1.0 with reversed TX/RX), diagram, 3.3 V warnings |
 | Before writing | Hope it's wired right | Board check: chip, MAC, button and LED test |
+| Wi-Fi setup | Join the device's network from a phone, type Wi-Fi and paste the config | Optional: type it once in the app, it's sent to the Sonoff for you |
 | After writing | — | Checksum verification, device log, QR code for the Home app |
 | Several identical devices | Repeat everything | Save a ready image and clone it in ~30 s |
 
@@ -33,6 +34,7 @@ Most guides for putting a Sonoff into HomeKit — including the popular [Gruppio
 - **Step-by-step wizard**: model → firmware → wiring → board check → flash → add to Apple Home.
 - **Built-in flasher** written in Swift. No Python, esptool or Homebrew needed.
 - **Latest firmware downloaded automatically** for your chip (ESP8266, ESP8285, ESP32, ESP32-C3).
+- **Wi-Fi from the app (optional)**: enter your network once and the Sonoff joins it right after flashing — no iPhone and no setup page. Prefer the manual way? Turn it off.
 - **Board check** before writing anything: chip, MAC address, button and LED test.
 - **Device log** over the serial wire: watch the firmware boot, connect to Wi-Fi and install.
 - **Ready images**: save a configured device and flash identical ones in ~30 seconds. HomeKit identity is removed automatically, so every device gets its own.
@@ -94,7 +96,7 @@ SONOFF is a trademark of ITEAD Intelligent Systems. HomeKit and Apple Home are t
 
 **Sonoff HomeKit Flasher** — бесплатное приложение для macOS, которое прошивает выключатели Sonoff в **HAA** («Дом» Apple) или **Tasmota**: по шагам, с картинками распайки, встроенным прошивальщиком и без командной строки.
 
-**Чем отличается:** большинство инструкций (включая популярный [Gruppio/Sonoff-Homekit](https://github.com/Gruppio/Sonoff-Homekit)) требуют поставить Python и esptool, вписать порт адаптера в скрипт и запускать команды в Терминале, а прошивка там — та версия, что лежит в репозитории. Здесь ничего ставить не нужно: всё в одном окне, последняя версия HAA или Tasmota скачивается сама (дальше HAA обновляется по Wi-Fi), поддерживается больше моделей и чипов (включая ESP32 и ESP32-C3), есть фото распайки для конкретных ревизий плат, проверка платы до записи и проверка контрольной суммы после.
+**Чем отличается:** большинство инструкций (включая популярный [Gruppio/Sonoff-Homekit](https://github.com/Gruppio/Sonoff-Homekit)) требуют поставить Python и esptool, вписать порт адаптера в скрипт и запускать команды в Терминале, а прошивка там — та версия, что лежит в репозитории. Здесь ничего ставить не нужно: всё в одном окне, последняя версия HAA или Tasmota скачивается сама (дальше HAA обновляется по Wi-Fi), поддерживается больше моделей и чипов (включая ESP32 и ESP32-C3), есть фото распайки для конкретных ревизий плат, проверка платы до записи и проверка контрольной суммы после, а Wi-Fi по желанию можно ввести прямо в приложении — без iPhone и страницы настройки.
 
 **Возможности:** мастер по шагам; встроенный прошивальщик без Python и esptool; автоматическая загрузка последней прошивки под чип; проверка платы перед записью; журнал устройства по проводу; готовые образы для быстрой прошивки одинаковых устройств (личность HomeKit удаляется автоматически); QR-код для «Дома»; фото распайки и справка на каждом шаге; интерфейс на 11 языках.
 

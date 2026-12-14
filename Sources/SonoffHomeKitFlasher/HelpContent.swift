@@ -140,7 +140,13 @@ The app always downloads the latest official release for your chip.
         HelpTopic(id: "home", icon: "house",
                   titleEN: "Adding to Apple Home", titleRU: "Добавление в «Дом»",
                   bodyEN: """
-**After flashing HAA**
+**Setting up Wi-Fi from the app (optional)**
+On the flashing step, turn on **Set up Wi-Fi right away** and enter your 2.4 GHz network and password.
+• **HAA:** after flashing, disconnect the wires, plug the Sonoff into mains and press **Send settings**. The Mac joins the device's **HAA-XXXXXX** network for about half a minute, sends the Wi-Fi and the configuration, and returns to its own network. On macOS 15 allow local network access when asked.
+• **Tasmota:** the settings go over the wires right after flashing, so keep the wires connected until it finishes.
+If it doesn't work, the manual steps below still apply.
+
+**After flashing HAA (manual setup)**
 1. Power the device (from the adapter or, with the case closed, from mains).
 2. It creates a Wi-Fi network **HAA-XXXXXX**. Join it from your iPhone or Mac.
 3. Open **http://192.168.4.1:4567** if the setup page does not open by itself.
@@ -154,7 +160,13 @@ The app always downloads the latest official release for your chip.
 • Devices flashed with a ready image that contains your Wi-Fi appear in Home right away.
 """,
                   bodyRU: """
-**После прошивки HAA**
+**Настройка Wi-Fi из приложения (по желанию)**
+На шаге прошивки включите **Сразу настроить Wi-Fi** и введите свою сеть 2.4 ГГц и пароль.
+• **HAA:** после прошивки отключите провода, включите Sonoff в розетку и нажмите **Передать настройки**. Mac примерно на полминуты подключится к сети устройства **HAA-XXXXXX**, передаст Wi-Fi и конфигурацию и вернётся в свою сеть. В macOS 15 разрешите доступ к локальной сети, когда система спросит.
+• **Tasmota:** настройки уходят по проводу сразу после прошивки, поэтому не отключайте провода, пока она не закончится.
+Если не получилось, ниже — ручной способ, он работает как раньше.
+
+**После прошивки HAA (вручную)**
 1. Подайте питание (от адаптера или, с закрытым корпусом, от сети).
 2. Устройство создаст Wi-Fi сеть **HAA-XXXXXX**. Подключитесь к ней с iPhone или Mac.
 3. Если страница настройки не открылась сама, откройте **http://192.168.4.1:4567**.

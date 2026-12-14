@@ -89,8 +89,31 @@ final class FlasherModel: ObservableObject {
     @Published var imageFiles: [URL] = []
     @Published var selectedImage: URL?
 
+    // MARK: Wi-Fi сразу после прошивки (по желанию)
+    enum WiFiState: Equatable {
+        case idle
+        case working(String)
+        case done(String)
+        case failed(String)
+    }
+    @Published var wifiSetupEnabled: Bool = UserDefaults.standard.object(forKey: "wifiSetup") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(wifiSetupEnabled, forKey: "wifiSetup") }
+    }
+    @Published var wifiSSID: String = UserDefaults.standard.string(forKey: "wifiSSID") ?? ""
+    @Published var wifiPassword: String = ""
+    @Published var wifiRemember: Bool = UserDefaults.standard.object(forKey: "wifiRemember") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(wifiRemember, forKey: "wifiRemember") }
+    }
+    @Published var wifiState: WiFiState = .idle
+    /// Сеть, переданная (или передаваемая) на только что прошитое устройство.
+    @Published private(set) var flashedWiFi: WiFiCredentials?
+    @Published private(set) var flashedMAC: String?
+    private var flashedConfig: String?
+    private var wifiTask: Task<Void, Never>?
+
     init() {
         Folders.prepare()
+        if !wifiSSID.isEmpty { wifiPassword = WiFiKeychain.password(for: wifiSSID) ?? "" }
         refreshImages()
         applySettings()
         refreshPorts()
@@ -300,6 +323,79 @@ final class FlasherModel: ObservableObject {
         }
     }
 
+    // MARK: - Wi-Fi
+
+    /// Для HAA нужна готовая конфигурация модели (её отправляем вместе с Wi-Fi); для Tasmota — всегда.
+    var wifiAvailable: Bool {
+        switch firmware {
+        case .tasmota: return true
+        case .haa: return model.haaConfig != nil
+        case .image: return false
+        }
+    }
+
+    var wifiWillBeUsed: Bool { wifiSetupEnabled && wifiAvailable }
+
+    var wifiProblem: String? {
+        guard wifiWillBeUsed else { return nil }
+        return WiFiCheck.problem(ssid: wifiSSID, password: wifiPassword)
+    }
+
+    var haaAPName: String { HAAWiFiSetup.apName(mac: flashedMAC ?? chipInfo?.mac ?? "00:00:00:00:00:00") }
+
+    private func rememberWiFi() {
+        UserDefaults.standard.set(wifiSSID, forKey: "wifiSSID")
+        if wifiRemember { WiFiKeychain.save(wifiPassword, for: wifiSSID) } else { WiFiKeychain.delete(ssid: wifiSSID) }
+    }
+
+    /// HAA: Sonoff уже в розетке. Mac подключается к его сети и отправляет Wi-Fi и конфигурацию.
+    func sendHAAWiFi() {
+        guard let creds = flashedWiFi else { return }
+        let ap = haaAPName
+        let cfg = flashedConfig
+        wifiTask?.cancel()
+        stopMonitor()
+        disconnect()
+        wifiState = .working(tr("Ищу сеть %@…", ap))
+        appendLog(tr("Передача настроек Wi-Fi через %@", ap))
+        wifiTask = Task { [weak self] in
+            do {
+                try await HAAWiFiSetup.run(apName: ap, credentials: creds, config: cfg) { s in
+                    Task { @MainActor [weak self] in
+                        guard let self, case .working = self.wifiState else { return }
+                        self.wifiState = .working(s)
+                        self.appendLog(s)
+                    }
+                }
+                guard let self else { return }
+                self.wifiState = .done(tr("Настройки переданы. Sonoff подключится к «%@» и за 2–5 минут сам докачает HAA. Потом добавьте его в «Дом» по QR-коду ниже.", creds.ssid))
+                self.appendLog(tr("Настройки Wi-Fi переданы"))
+            } catch is CancellationError {
+                self?.wifiState = .idle
+            } catch {
+                self?.wifiState = .failed(error.localizedDescription)
+                self?.appendLog(tr("Ошибка: %@", error.localizedDescription))
+            }
+        }
+    }
+
+    func cancelWiFi() {
+        wifiTask?.cancel()
+        wifiTask = nil
+        wifiState = .idle
+    }
+
+    func flashAnother() {
+        cancelWiFi()
+        stopMonitor()
+        disconnect()
+        flashedKind = nil
+        flashedWiFi = nil
+        flashedMAC = nil
+        status = ""
+        step = .wiring
+    }
+
     // MARK: - Прошивка
 
     func startFlash() {
@@ -310,6 +406,9 @@ final class FlasherModel: ObservableObject {
         busy = true
         let kind = firmware
         let currentModel = model
+        let creds: WiFiCredentials? = wifiWillBeUsed ? WiFiCredentials(ssid: wifiSSID, password: wifiPassword) : nil
+        if creds != nil { rememberWiFi() }
+        cancelWiFi()
         Task {
             defer { busy = false; progress = nil }
             do {
@@ -343,6 +442,29 @@ final class FlasherModel: ObservableObject {
                     FirmwareStore.patchESP8266Header(&image, flashSize: currentModel.backupSize(for: .esp8266))
                 }
                 try await write(image, erase: true)
+                flashedWiFi = creds
+                flashedMAC = info.mac
+                flashedConfig = currentModel.haaConfig
+                if kind == .tasmota, let creds {
+                    let msg = tr("Передаю настройки Wi-Fi в Tasmota…")
+                    status = msg
+                    wifiState = .working(msg)
+                    do {
+                        let outcome = try await onSerial { l in
+                            try TasmotaSerialSetup.configure(port: l.port, credentials: creds) { s in l.log?(s) }
+                        }
+                        switch outcome {
+                        case .connected(let ip):
+                            wifiState = .done(tr("Tasmota подключилась к «%@». Адрес: http://%@", creds.ssid, ip))
+                        case .saved:
+                            wifiState = .done(tr("Настройки Wi-Fi сохранены в Tasmota. После включения в розетку Sonoff подключится к «%@»; его адрес можно найти в роутере.", creds.ssid))
+                        }
+                    } catch {
+                        wifiState = .failed(error.localizedDescription)
+                        appendLog(tr("Ошибка: %@", error.localizedDescription))
+                    }
+                    status = tr("Готово")
+                }
                 flashedKind = kind
                 step = .done
             } catch {

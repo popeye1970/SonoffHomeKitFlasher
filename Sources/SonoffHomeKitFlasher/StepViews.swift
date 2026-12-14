@@ -327,6 +327,9 @@ struct FlashStepView: View {
                     Button(tr("Показать папку")) { m.revealImages() }
                 }
             }
+            if m.firmware != .image {
+                WiFiCard()
+            }
             HStack {
                 Button {
                     m.startFlash()
@@ -336,7 +339,7 @@ struct FlashStepView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
-                .disabled(m.busy || !m.connected)
+                .disabled(m.busy || !m.connected || m.wifiProblem != nil)
 
                 Button(tr("Записать другой файл…")) { m.restoreBackup() }
                     .disabled(m.busy || !m.connected)
@@ -432,6 +435,76 @@ struct DeviceLogCard: View {
 
 // MARK: - 6. Готово
 
+/// «Сразу настроить Wi-Fi» — по желанию. Если выключено, заранее предупреждаем о ручных шагах.
+struct WiFiCard: View {
+    @EnvironmentObject var m: FlasherModel
+
+    var body: some View {
+        Card(highlighted: m.wifiWillBeUsed) {
+            Toggle(isOn: $m.wifiSetupEnabled) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(tr("Сразу настроить Wi-Fi"))
+                    Text(tr("Sonoff подключится к вашей сети без iPhone и страницы настройки."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .disabled(m.busy || !m.wifiAvailable)
+
+            if !m.wifiAvailable {
+                Text(tr("Для этой модели нет готовой конфигурации HAA, поэтому Wi-Fi и конфигурацию нужно будет ввести вручную на странице настройки после прошивки."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if m.wifiSetupEnabled {
+                Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
+                    GridRow {
+                        Text(tr("Сеть"))
+                        TextField("", text: $m.wifiSSID)
+                            .textFieldStyle(.roundedBorder)
+                            .frame(maxWidth: 300)
+                            .onChange(of: m.wifiSSID) { ssid in
+                                if let saved = WiFiKeychain.password(for: ssid) { m.wifiPassword = saved }
+                            }
+                    }
+                    GridRow {
+                        Text(tr("Пароль"))
+                        SecureField("", text: $m.wifiPassword)
+                            .textFieldStyle(.roundedBorder)
+                            .frame(maxWidth: 300)
+                    }
+                }
+                .disabled(m.busy)
+                Toggle(tr("Запомнить в Связке ключей"), isOn: $m.wifiRemember)
+                    .toggleStyle(.checkbox)
+                    .disabled(m.busy)
+                Text(tr("Только 2.4 ГГц. Пароль передаётся только на Sonoff и больше никуда."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Text(m.firmware == .tasmota
+                     ? tr("Настройки уйдут по проводу сразу после прошивки. Не отключайте провода, пока она не закончится.")
+                     : tr("После прошивки отключите провода и включите Sonoff в розетку — Mac на полминуты подключится к нему и передаст настройки."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let p = m.wifiProblem {
+                    Label(p, systemImage: "exclamationmark.circle")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
+            } else {
+                Label(m.firmware == .tasmota
+                      ? tr("Без этого после прошивки понадобится iPhone или компьютер: подключиться к сети tasmota-…, выбрать домашний Wi-Fi и ввести пароль. Это ещё 3–5 минут.")
+                      : tr("Без этого после прошивки понадобится iPhone: подключиться к сети Sonoff, выбрать домашний Wi-Fi, ввести пароль и вставить конфигурацию. Это ещё 3–5 минут."),
+                      systemImage: "info.circle")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
 struct DoneStepView: View {
     @EnvironmentObject var m: FlasherModel
 
@@ -444,11 +517,17 @@ struct DoneStepView: View {
                 NumberedStep(n: 2, text: tr("Подключите Sonoff к сети %@ В.", "\(Mains.volts)"))
             }
             if m.flashedKind == .haa {
-                haaInstructions
+                if m.flashedWiFi != nil {
+                    haaAutoSetup
+                    if case .failed = m.wifiState { haaInstructions }
+                } else {
+                    haaInstructions
+                }
             } else if m.flashedKind == .image {
                 imageInstructions
             } else {
-                tasmotaInstructions
+                if m.flashedWiFi != nil { tasmotaWiFiResult }
+                if m.flashedWiFi == nil || isFailed { tasmotaInstructions } else { tasmotaModuleHint }
             }
             DeviceLogCard()
             if m.backupURL != nil {
@@ -457,12 +536,82 @@ struct DoneStepView: View {
             if AppInfo.repoURL != nil {
                 Button(tr("Сообщить об ошибке…")) { m.reportIssue() }
             }
-            Button(tr("Прошить ещё одно устройство")) {
-                m.stopMonitor()
-                m.disconnect()
-                m.flashedKind = nil
-                m.status = ""
-                m.step = .wiring
+            Button(tr("Прошить ещё одно устройство")) { m.flashAnother() }
+        }
+    }
+
+    private var isFailed: Bool {
+        if case .failed = m.wifiState { return true }
+        return false
+    }
+
+    /// Текущее состояние передачи Wi-Fi: ход работы, успех или ошибка.
+    @ViewBuilder private var wifiStateView: some View {
+        switch m.wifiState {
+        case .idle:
+            EmptyView()
+        case .working(let s):
+            HStack(spacing: 10) {
+                ProgressView().controlSize(.small)
+                Text(s)
+            }
+        case .done(let s):
+            Label(s, systemImage: "checkmark.circle.fill")
+                .foregroundStyle(.green)
+                .fixedSize(horizontal: false, vertical: true)
+        case .failed(let s):
+            Label(s, systemImage: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var haaAutoSetup: some View {
+        Card(highlighted: true) {
+            Text(tr("Передача настроек Wi-Fi")).font(.headline)
+            NumberedStep(n: 3, text: tr("Включите Sonoff в розетку и нажмите кнопку ниже. Mac на полминуты подключится к сети %@, передаст ей Wi-Fi и конфигурацию и вернётся в вашу сеть.", m.haaAPName))
+            wifiStateView
+            HStack {
+                switch m.wifiState {
+                case .idle:
+                    Button(tr("Передать настройки")) { m.sendHAAWiFi() }
+                        .buttonStyle(.borderedProminent)
+                case .working:
+                    Button(tr("Отмена")) { m.cancelWiFi() }
+                case .failed:
+                    Button(tr("Попробовать ещё раз")) { m.sendHAAWiFi() }
+                    Text(tr("Или настройте вручную с iPhone — инструкция ниже."))
+                        .foregroundStyle(.secondary)
+                case .done:
+                    EmptyView()
+                }
+            }
+            NumberedStep(n: 4, text: tr("В приложении «Дом»: + → Добавить аксессуар → Другие параметры. Код: 021-82-017. На предупреждение о несертифицированном аксессуаре нажмите «Всё равно добавить»."))
+            HStack(alignment: .center, spacing: 20) {
+                QRCodeView(text: HomeKitQR.haaPayload)
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(tr("Наведите камеру iPhone на этот код: «Дом» → + → Добавить аксессуар."))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("021-82-017").font(.title2.monospaced().bold())
+                    Button(tr("Скопировать код")) { m.copyToClipboard("02182017") }
+                }
+            }
+        }
+    }
+
+    private var tasmotaWiFiResult: some View {
+        Card(highlighted: !isFailed) {
+            Text(tr("Wi-Fi для Tasmota")).font(.headline)
+            wifiStateView
+        }
+    }
+
+    private var tasmotaModuleHint: some View {
+        Card {
+            Text(tr("Настройка Tasmota")).font(.headline)
+            NumberedStep(n: 3, text: tr("Откройте его адрес в браузере → Configuration → Configure Module и выберите модель (или вставьте шаблон)."))
+            if let url = m.model.templateURL {
+                Link(tr("Шаблоны Tasmota для %@", "\(m.model.title)"), destination: url)
             }
         }
     }
