@@ -354,8 +354,7 @@ final class FlasherModel: ObservableObject {
         let ap = haaAPName
         let cfg = flashedConfig
         wifiTask?.cancel()
-        stopMonitor()
-        disconnect()
+        if !monitorActive { startMonitor() }
         wifiState = .working(tr("Ищу сеть %@…", ap))
         appendLog(tr("Передача настроек Wi-Fi через %@", ap))
         wifiTask = Task { [weak self] in
@@ -467,6 +466,7 @@ final class FlasherModel: ObservableObject {
                 }
                 flashedKind = kind
                 step = .done
+                startMonitor()
             } catch {
                 errorText = error.localizedDescription
                 appendLog(tr("Ошибка: %@", "\(error.localizedDescription)"))
@@ -551,7 +551,13 @@ final class FlasherModel: ObservableObject {
         verifyResult = ok
         if ok == false { throw ESPError.md5Mismatch }
         appendLog(ok == true ? tr("Проверка пройдена") : tr("Запись завершена (проверка недоступна)"))
-        try? await onSerial { l in l.hardReset() }
+        // Запуск новой прошивки: RTS (если линия подключена) и программная команда
+        // «запустить прошивку» для адаптеров на 4 проводах.
+        try? await onSerial { l in
+            l.hardReset()
+            l.runUserCode()
+        }
+        appendLog(tr("Плата перезапущена с новой прошивкой"))
         status = tr("Готово")
     }
 
