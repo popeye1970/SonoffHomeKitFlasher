@@ -14,6 +14,7 @@ enum WiFiSetupError: LocalizedError {
     case deviceNotFound(String)
     case semicolon
     case noAnswer
+    case notAccepted(String)
 
     var errorDescription: String? {
         switch self {
@@ -25,6 +26,8 @@ enum WiFiSetupError: LocalizedError {
             return tr("В имени сети или пароле есть «;» — Tasmota не примет их по проводу. Настройте Wi-Fi вручную — инструкция ниже.")
         case .noAnswer:
             return tr("Tasmota не ответила по проводу. Настройте Wi-Fi вручную — инструкция ниже.")
+        case .notAccepted(let ap):
+            return tr("Sonoff не подтвердил настройки. Выньте его из розетки, включите снова и попробуйте ещё раз (сеть %@ должна снова появиться).", ap)
         }
     }
 }
@@ -180,7 +183,7 @@ enum HAAWiFiSetup {
         let deadline = Date().addingTimeInterval(120)
         while Date() < deadline {
             try Task.checkCancellation()
-            if tcpExchange(nil, timeout: 1.5) { reached = true; break }
+            if pageAvailable() { reached = true; break }
             status(tr("Подключаюсь к %@…", apName))
             let r = networksetup(["-setairportnetwork", ifName, apName])
             if r.status != 0 || r.output.lowercased().contains("could not") || r.output.lowercased().contains("error") || r.output.lowercased().contains("failed") {
@@ -188,7 +191,7 @@ enum HAAWiFiSetup {
             }
             for _ in 0..<6 {
                 try Task.checkCancellation()
-                if tcpExchange(nil, timeout: 1.5) { reached = true; break }
+                if pageAvailable() { reached = true; break }
                 try await Task.sleep(nanoseconds: 1_000_000_000)
             }
             if reached { break }
@@ -204,8 +207,12 @@ enum HAAWiFiSetup {
         let body = fields.map { "\($0.0)=\(formEncode($0.1))" }.joined(separator: "&")
         let request = "POST /sn HTTP/1.1\r\nHost: \(host):\(port)\r\nContent-Type: application/x-www-form-urlencoded\r\n"
             + "Content-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n" + body
-        // HAA не отвечает на сохранение, а сразу перезагружается: достаточно, что запрос ушёл.
-        guard tcpExchange(Array(request.utf8), timeout: 5) else { throw WiFiSetupError.deviceNotFound(apName) }
+        // HAA дочитывает запрос (≈1 с тишины), отвечает «OK» и только потом сохраняет настройки
+        // и перезагружается. Если оборвать соединение раньше, HAA молча выбросит запрос,
+        // поэтому ждём ответа и считаем успехом только «OK».
+        guard let reply = tcpRequest(Array(request.utf8), timeout: 10), reply.contains("OK") else {
+            throw WiFiSetupError.notAccepted(apName)
+        }
         try? await Task.sleep(nanoseconds: 3_000_000_000)
         status(tr("Возвращаю Mac в обычную сеть…"))
     }
@@ -236,11 +243,19 @@ enum HAAWiFiSetup {
         return s.addingPercentEncoding(withAllowedCharacters: allowed) ?? s
     }
 
-    /// TCP к странице настройки. Без данных — проверка, что она доступна; с данными — отправка запроса.
-    /// Обычный сокет, а не URLSession: так не мешают правила ATS для http.
-    static func tcpExchange(_ data: [UInt8]?, timeout: Double) -> Bool {
+    /// Отвечает ли страница настройки HAA (настоящий HTTP-ответ, а не просто открытый порт).
+    static func pageAvailable() -> Bool {
+        let req = "GET /sn HTTP/1.1\r\nHost: \(host):\(port)\r\nConnection: close\r\n\r\n"
+        guard let reply = tcpRequest(Array(req.utf8), timeout: 4) else { return false }
+        return reply.hasPrefix("HTTP/")
+    }
+
+    /// Отправляет запрос и читает ответ, пока сервер не закроет соединение или не выйдет время.
+    /// nil — не удалось подключиться или отправить. Обычный сокет, а не URLSession:
+    /// так не мешают правила ATS для http.
+    static func tcpRequest(_ data: [UInt8], timeout: Double) -> String? {
         let fd = socket(AF_INET, SOCK_STREAM, 0)
-        guard fd >= 0 else { return false }
+        guard fd >= 0 else { return nil }
         defer { Darwin.close(fd) }
         var on: Int32 = 1
         setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
@@ -253,26 +268,39 @@ enum HAAWiFiSetup {
         addr.sin_port = port.bigEndian
         inet_pton(AF_INET, host, &addr.sin_addr)
         let r = withUnsafePointer(to: &addr) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
         }
-        if r != 0 && errno != EINPROGRESS { return false }
+        if r != 0 && errno != EINPROGRESS { return nil }
         var pfd = pollfd(fd: fd, events: Int16(POLLOUT), revents: 0)
-        guard poll(&pfd, 1, Int32(timeout * 1000)) == 1 else { return false }
+        guard poll(&pfd, 1, 2000) == 1 else { return nil }
         var err: Int32 = 0
         var len = socklen_t(MemoryLayout<Int32>.size)
         getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &len)
-        guard err == 0 else { return false }
-        guard let data else { return true }
+        guard err == 0 else { return nil }
 
-        var off = 0
         let end = Date().addingTimeInterval(timeout)
-        while off < data.count && Date() < end {
+        var off = 0
+        while off < data.count {
+            guard Date() < end else { return nil }
             let n = data.withUnsafeBytes { Darwin.write(fd, $0.baseAddress!.advanced(by: off), data.count - off) }
             if n > 0 { off += n; continue }
-            if n < 0 && errno != EAGAIN && errno != EINTR { return false }
+            if n < 0 && errno != EAGAIN && errno != EINTR { return nil }
             var w = pollfd(fd: fd, events: Int16(POLLOUT), revents: 0)
             _ = poll(&w, 1, 200)
         }
-        return off == data.count
+
+        var reply = [UInt8]()
+        var buf = [UInt8](repeating: 0, count: 2048)
+        while Date() < end {
+            var rp = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+            let ready = poll(&rp, 1, 200)
+            if ready < 0 && errno != EINTR { break }
+            if ready <= 0 { continue }
+            let n = Darwin.read(fd, &buf, buf.count)
+            if n > 0 { reply.append(contentsOf: buf[0..<n]); if reply.count > 64_000 { break }; continue }
+            if n < 0 && (errno == EAGAIN || errno == EINTR) { continue }
+            break // 0 — сервер закрыл соединение
+        }
+        return String(decoding: reply, as: UTF8.self)
     }
 }
