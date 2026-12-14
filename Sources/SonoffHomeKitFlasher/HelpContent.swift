@@ -156,6 +156,7 @@ If it doesn't work, the manual steps below still apply.
 
 **Tips**
 • Your iPhone must be on the same Wi-Fi as the device when adding it.
+• **Already have HAA devices in Home?** Don't scan the QR code — it's the same for every HAA device, so the iPhone finds the one already added ("already added"). Use **+ → Add Accessory → More options**, pick the new device and enter **021-82-017** by hand.
 • If the device reboots right after installation, HAA may open its setup page in your home network instead: find the device IP in your router or in the device log and open **http://IP:4567**, then press Save.
 • Devices flashed with a ready image that contains your Wi-Fi appear in Home right away.
 """,
@@ -176,6 +177,7 @@ If it doesn't work, the manual steps below still apply.
 
 **Советы**
 • При добавлении iPhone должен быть в той же сети Wi-Fi, что и устройство.
+• **В «Доме» уже есть устройства с HAA?** Не сканируйте QR-код: он у всех HAA одинаковый, и iPhone найдёт уже добавленное устройство («уже добавлен»). Нажмите **+ → Добавить аксессуар → Другие параметры**, выберите новое устройство и введите **021-82-017** вручную.
 • Если устройство перезагрузилось сразу после установки, HAA может открыть страницу настройки уже в вашей домашней сети: найдите IP устройства в роутере или в журнале устройства и откройте **http://IP:4567**, затем нажмите Save.
 • Устройства, прошитые готовым образом с вашим Wi-Fi, появляются в «Доме» сразу.
 """),

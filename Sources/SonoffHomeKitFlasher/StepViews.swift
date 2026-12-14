@@ -596,6 +596,10 @@ struct DoneStepView: View {
                     Button(tr("Скопировать код")) { m.copyToClipboard("02182017") }
                 }
             }
+            Label(tr("Если в «Доме» уже есть устройства с HAA, не сканируйте QR-код: он у всех HAA одинаковый, и iPhone найдёт уже добавленное устройство. Нажмите + → Добавить аксессуар → Другие параметры, выберите новый Sonoff и введите код 021-82-017 вручную."), systemImage: "info.circle")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -644,6 +648,10 @@ struct DoneStepView: View {
                     Button(tr("Скопировать код")) { m.copyToClipboard("02182017") }
                 }
             }
+            Label(tr("Если в «Доме» уже есть устройства с HAA, не сканируйте QR-код: он у всех HAA одинаковый, и iPhone найдёт уже добавленное устройство. Нажмите + → Добавить аксессуар → Другие параметры, выберите новый Sonoff и введите код 021-82-017 вручную."), systemImage: "info.circle")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -659,6 +667,10 @@ struct DoneStepView: View {
                     Button(tr("Скопировать код")) { m.copyToClipboard("02182017") }
                 }
             }
+            Label(tr("Если в «Доме» уже есть устройства с HAA, не сканируйте QR-код: он у всех HAA одинаковый, и iPhone найдёт уже добавленное устройство. Нажмите + → Добавить аксессуар → Другие параметры, выберите новый Sonoff и введите код 021-82-017 вручную."), systemImage: "info.circle")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
